@@ -195,6 +195,7 @@ export function mountMap(svg, atlas, onPick, onHover = () => {}) {
       class: className,
       "data-name": anonymous ? "" : feature.properties.name || "",
     });
+    if (!anonymous && id) shape.setAttribute("data-id", id);
     const point = centroidOf(feature);
     if (!study && question && point) {
       if (question.highlightId === id) ringPoint = point;

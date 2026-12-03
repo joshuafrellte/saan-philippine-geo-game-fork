@@ -2,7 +2,7 @@
 
 Instructions for agents working on Saan?. Player-facing detail is in `README.md`. This file is the working agreement.
 
-The app is Vite and vanilla JavaScript. There is no framework. Keep new UI in `src/main.js`, `src/style.css`, and the module that owns the behavior. Do not add a bundler, a UI library, or a backend.
+The app is Vite and vanilla JavaScript. There is no framework. Keep new UI in `src/main.js`, `src/style.css`, and the module that owns the behavior. pixel-bit is the one allowed UI library. Do not add another UI library, a framework, or a backend.
 
 ## Commands
 
@@ -31,7 +31,7 @@ Text the player sees must not contain an em dash. That includes prompts, hints, 
 
 Keep `question.prompt` as the full sentence. Tests match `/^Click /` and `/^Which (region|province|city) is this\?/`. Highlight the place with `renderPrompt` and `<span class="prompt-target">`. Do not use `innerHTML`. In Type it, multiple choice, Daily before the reveal, and Study, highlight the kind word (`region`, `province`, or `city`), never the hidden answer.
 
-Gold for a highlighted name and for the map target is `--gold` (`#f0b429`). A correct feedback card is a dim green wash. A wrong card is a dim red wash. Do not bring back the thin inset edge.
+Gold for a highlighted name and for the map target is `--gold` (`#ffd23f`). A correct feedback card is a solid `#3fc486`. A wrong card is a solid `#ec4b32`. Do not bring back the thin inset edge. Buttons are stamps: a flat face and a hard bottom shadow that the button sinks into when pressed. Sound is synthesized in `src/sound.js`: a stamp on an answer, a chime when it is right, and a buzz when it is wrong. The settings checkbox starts on and is saved with `loadSound` and `saveSound`. Reduced motion does not mute it.
 
 ## Modes that are easy to break
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildAtlas } from "./atlas.js";
-import { loadLocate, loadScorePrefs, majorCityIds, resolveCities, saveLocate, saveScorePrefs } from "./settings.js";
+import { loadLocate, loadScorePrefs, loadSound, majorCityIds, resolveCities, saveLocate, saveScorePrefs, saveSound } from "./settings.js";
 import places from "../data/places.json";
 import provincesGeo from "../data/provinces.geojson";
 import regionsGeo from "../data/regions.geojson";
@@ -47,5 +47,22 @@ describe("city set", () => {
     expect(loadScorePrefs(storage)).toEqual({ streak: true, review: true, reset: true });
     saveScorePrefs({ streak: false, review: true, reset: false }, storage);
     expect(loadScorePrefs(storage)).toEqual({ streak: false, review: true, reset: false });
+  });
+
+  it("plays sound until the player turns it off", () => {
+    const storage = {
+      items: {},
+      getItem(key) {
+        return Object.prototype.hasOwnProperty.call(this.items, key) ? this.items[key] : null;
+      },
+      setItem(key, value) {
+        this.items[key] = value;
+      },
+    };
+    expect(loadSound(storage)).toBe(true);
+    saveSound(false, storage);
+    expect(loadSound(storage)).toBe(false);
+    saveSound(true, storage);
+    expect(loadSound(storage)).toBe(true);
   });
 });

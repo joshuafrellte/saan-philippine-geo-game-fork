@@ -1,10 +1,13 @@
+import "pixel-bit";
 import { buildAtlas, validateAtlas } from "./atlas.js";
 import { loadMisses, saveMisses } from "./memory.js";
 import { CATEGORIES, applyCategoryCheck, catalogFor, categoryLabel, checkAnswer, createQuestion, describePlace, hintSteps, regionWeights, settleScore } from "./quiz.js";
+import { playCorrect, playWrong, playStreak } from "./feedback.js";
+import { playAnswer, playBuzz, playStamp, setSoundEnabled } from "./sound.js";
 import { mountMap } from "./map.js";
 import { DAILY_TRIES, applyGuess, boardForToday, countdownPhrase, dailyProvince, formatCountdown, formatEditionDate, loadDaily, manilaDate, msUntilNextDaily, placeBearing, resolveGuess, resultMarks, saveDaily, shareText } from "./daily.js";
 import { suggestPlaces } from "./suggest.js";
-import { loadCitySet, loadLocate, loadOutlines, loadScorePrefs, majorCityIds, resolveCities, saveCitySet, saveLocate, saveOutlines, saveScorePrefs } from "./settings.js";
+import { loadCitySet, loadLocate, loadOutlines, loadScorePrefs, loadSound, majorCityIds, resolveCities, saveCitySet, saveLocate, saveOutlines, saveScorePrefs, saveSound } from "./settings.js";
 import { studyCard } from "./study.js";
 import places from "../data/places.json";
 import studyLibrary from "../data/study.json";
@@ -42,6 +45,7 @@ function boot(data) {
     cityIds: loadCitySet(),
     outlines: loadOutlines(),
     locate: loadLocate(),
+    sound: loadSound(),
     scorePrefs: loadScorePrefs(),
     hintStep: 0,
     assisted: false,
@@ -51,6 +55,8 @@ function boot(data) {
     studyLevel: "province",
     studyPlace: null,
   };
+
+  setSoundEnabled(state.sound);
 
   const score = document.querySelector("#score");
   const modes = document.querySelector("#modes");
@@ -283,6 +289,7 @@ function boot(data) {
   function syncMenus() {
     const dailyOn = state.mode === "daily";
     dailyButton.classList.toggle("is-active", dailyOn);
+    dailyButton.classList.toggle("pb-accent", dailyOn);
     dailyButton.setAttribute("aria-pressed", dailyOn ? "true" : "false");
     const categoryText = categoryLabel(state.categories);
     categoryMenu.label.textContent = categoryText;
@@ -326,7 +333,8 @@ function boot(data) {
   }
 
   const dialog = document.createElement("dialog");
-  dialog.className = "settings";
+  dialog.className = "settings pb";
+  dialog.dataset.pbTheme = "dark";
   app.append(dialog);
 
   studyButton.addEventListener("click", () => {
@@ -483,6 +491,8 @@ function boot(data) {
     }
     paint();
     focusField();
+    if (result.note) playBuzz();
+    else playAnswer(result.board.guesses.at(-1) === state.question.place.id, result.board.streak || 1);
   }
 
   function dailyBoard() {
@@ -528,7 +538,7 @@ function boot(data) {
       });
       const submit = document.createElement("button");
       submit.type = "submit";
-      submit.className = "next";
+      submit.className = "next pb-accent";
       const submitLabel = document.createElement("span");
       submitLabel.textContent = "Guess";
       submit.append(submitLabel, enterMark());
@@ -560,7 +570,7 @@ function boot(data) {
     const feedback = renderFeedback(state.daily.won, `${lead}${describePlace(state.question.place)}`);
     const copy = document.createElement("button");
     copy.type = "button";
-    copy.className = "next copy-result";
+    copy.className = "next copy-result pb-accent";
     const copyLabel = document.createElement("span");
     copyLabel.textContent = "Copy result";
     copy.append(copyIcon(), copyLabel);
@@ -615,6 +625,7 @@ function boot(data) {
   function settle(response, wrongId, pickedName = "") {
     if (state.answered || !state.question?.place) return;
     hoverLabel.hidden = true;
+    const streakBefore = state.session.streak;
     const correct = checkAnswer(state.question, response, catalogFor(view(), state.question));
     const scored = settleScore(state.session, state.misses, state.question.key, correct, state.assisted);
     state.answered = true;
@@ -629,6 +640,14 @@ function boot(data) {
     state.hintStep = 0;
     state.assisted = false;
     paint();
+    const placeId = state.question.place.id;
+    if (correct) {
+      playCorrect(placeId);
+      if (state.session.streak > streakBefore) playStreak(state.session.streak);
+    } else {
+      playWrong(wrongId, placeId);
+    }
+    playAnswer(correct, state.session.streak);
     dock.querySelector(".next")?.focus();
   }
 
@@ -640,17 +659,18 @@ function boot(data) {
 
   function paintStudy() {
     app.classList.add("is-studying");
-    studyButton.classList.add("is-active");
+    studyButton.classList.add("is-active", "pb-accent");
     studyButton.setAttribute("aria-pressed", "true");
     studyButton.textContent = "Quiz";
     setCityCount();
     for (const button of modes.querySelectorAll(".mode")) {
-      button.classList.remove("is-active");
+      button.classList.remove("is-active", "pb-accent");
       button.setAttribute("aria-pressed", "false");
     }
     for (const button of levels.querySelectorAll("button")) {
       const active = button.dataset.level === state.studyLevel;
       button.classList.toggle("is-active", active);
+      button.classList.toggle("pb-accent", active);
       button.setAttribute("aria-pressed", active ? "true" : "false");
     }
     const levelName = state.studyLevel === "region" ? "region" : state.studyLevel === "city" ? "city" : "province";
@@ -684,7 +704,7 @@ function boot(data) {
     closePanel(true);
     hoverLabel.hidden = true;
     app.classList.remove("is-studying");
-    studyButton.classList.remove("is-active");
+    studyButton.classList.remove("is-active", "pb-accent");
     studyButton.setAttribute("aria-pressed", "false");
     studyButton.textContent = "Study";
     prompt.hidden = false;
@@ -784,6 +804,7 @@ function boot(data) {
       score.append(ratio);
       if (state.scorePrefs.streak) {
         const streak = document.createElement("span");
+        streak.className = "score-streak";
         streak.textContent = `${state.session.streak} in a row`;
         score.append(streak);
       }
@@ -855,7 +876,7 @@ function boot(data) {
       });
       const submit = document.createElement("button");
       submit.type = "submit";
-      submit.className = "next";
+      submit.className = "next pb-accent";
       const submitLabel = document.createElement("span");
       submitLabel.textContent = "Check";
       submit.append(submitLabel, enterMark());
@@ -883,7 +904,7 @@ function boot(data) {
       const feedback = renderFeedback(state.correct, `${lead}${named}${describePlace(question.place)}`);
       const next = document.createElement("button");
       next.type = "button";
-      next.className = "next";
+      next.className = "next pb-accent";
       next.textContent = "Next";
       next.addEventListener("click", ask);
       dock.append(feedback);
@@ -1000,6 +1021,7 @@ function boot(data) {
       outlineToggle("Province borders", "provinces"),
       outlineToggle("City borders", "cities"),
       locateToggle(),
+      soundSection(),
       citySection()
     );
     if (!dialog.open) dialog.showModal();
@@ -1018,6 +1040,25 @@ function boot(data) {
     text.textContent = labelText;
     row.append(input, face, text);
     return { row, input };
+  }
+
+  function soundSection() {
+    const wrap = document.createElement("div");
+    const title = document.createElement("h3");
+    title.textContent = "Sound";
+    const note = document.createElement("p");
+    note.className = "hint";
+    note.textContent = "A stamp when you answer, a chime when you are right, and a buzz when you miss.";
+    const { row, input } = checkRow("Sound");
+    input.checked = state.sound !== false;
+    input.addEventListener("change", () => {
+      state.sound = input.checked;
+      saveSound(state.sound);
+      setSoundEnabled(state.sound);
+      if (state.sound) playStamp();
+    });
+    wrap.append(title, note, row);
+    return wrap;
   }
 
   function locateToggle() {
